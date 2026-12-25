@@ -1,0 +1,4 @@
+# DSH Vault bundle: mounts the backup/restore host service and settings UI.
+- insert:
+    - id: dsh-vault
+      name: dsh-vault
