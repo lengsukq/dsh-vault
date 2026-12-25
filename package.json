@@ -1,6 +1,6 @@
 {
   "name": "dsh-vault",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "DSH Console：全局 AI Token/费用/性能统计、多设备汇总与加密备份恢复管理中心。",
   "type": "module",
   "main": "index.js",
@@ -17,6 +17,7 @@
     "icon.svg",
     "index.js",
     "client.js",
+    "lan.js",
     "crypto.js",
     "zip.js",
     "profile.js",

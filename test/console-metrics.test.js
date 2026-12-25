@@ -113,6 +113,11 @@ test('peer export requires unguessable token and always exports only local devic
     sample(a.store);
     assert.equal(a.store.checkPeer('wrong'),false);
     assert.equal(a.store.checkPeer(a.store.peerToken),true);
+    const grant = a.store.issueLanGrant('lan-peer-1234', 'LAN Peer');
+    assert.deepEqual(a.store.resolvePeerToken(grant), { kind: 'grant', id: 'lan-peer-1234', name: 'LAN Peer' });
+    assert.equal(a.store.checkPeer(grant), true);
+    a.store.deletePeer('lan-peer-1234');
+    assert.equal(a.store.checkPeer(grant), false);
     assert.equal(a.store.exportPeer().rows.length,1);
     assert.equal(a.store.exportPeer(a.store.exportPeer().cursor).rows.length,0);
   } finally { await a.cleanup(); }

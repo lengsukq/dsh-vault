@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import { sha256Hex } from './crypto.js';
 
 export const MAX_WEBDAV_BYTES = 128 * 1024 * 1024;
+export const DEFAULT_WEBDAV_URL = 'https://dav.jianguoyun.com/dav/';
 const VERSION_NAME_RE = /^dsh-vault-[0-9TZ-]+-[a-f0-9]{8}\.zip$/;
 const DEFAULT_TIMEOUT_MS = 30_000;
 

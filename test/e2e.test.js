@@ -203,6 +203,7 @@ test('local ZIP round trip without WebDAV credentials or network', async t => {
     profileDir: tmp, dshHome: tmp, fetchImpl: () => assert.fail('unexpected network request'),
     kdfOverride: { N: 16384, r: 8, p: 1 },
   });
+  assert.equal((await vault.getStatus()).webdav.defaultUrl, 'https://dav.jianguoyun.com/dav/');
   const password = 'local-test-passphrase';
   const { zip, filename } = await vault.exportBackupZip({ password });
   assert.match(filename, /\.zip$/);
@@ -367,11 +368,17 @@ test('end-to-end encrypted WebDAV migration restores secrets that authenticate a
     // Correct password preview leaks zero plaintext
     const preview = await svcB.inspectRemoteVersion({ versionName: vName, password: backupPassword });
     assert.equal(preview.ok, true);
+    assert.ok(preview.endpointChanges.some(message => message.includes('新增端点')));
     assert.ok(!JSON.stringify(preview).includes(simApiKey));
     assert.ok(!JSON.stringify(preview).includes(simPluginKey));
 
     // Confirm restore on Profile B
-    const restored = await svcB.restoreFromRemote({ versionName: vName, password: backupPassword, confirm: true });
+    const restored = await svcB.restoreFromRemote({
+      versionName: vName,
+      password: backupPassword,
+      confirm: true,
+      allowEndpointChange: true,
+    });
     assert.equal(restored.ok, true);
     assert.ok(restored.rollbackId);
     assert.equal(stateB.bundles.length, 1);
@@ -390,7 +397,7 @@ test('end-to-end encrypted WebDAV migration restores secrets that authenticate a
     assert.equal(apiBody.ok, true);
 
     // Also verify local rollback restores Profile B back to empty pre-restore state
-    const rbRes = await svcB.restoreFromRollback({ rollbackId: restored.rollbackId, password: backupPassword, confirm: true });
+    const rbRes = await svcB.restoreFromRollback({ rollbackId: restored.rollbackId, confirm: true });
     assert.equal(rbRes.ok, true);
     assert.deepEqual(stateB.rows[0].override.providers, {});
 
@@ -409,7 +416,12 @@ test('end-to-end encrypted WebDAV migration restores secrets that authenticate a
       kdfOverride: { N: 16384, r: 8, p: 1 },
     });
     await svcC.saveWebdavConfig({ url: dav.url, remoteDir: '/dsh-vault', username: 'davuser', password: 'davpass', deviceLabel: 'device-C' });
-    const failRes = await svcC.restoreFromRemote({ versionName: vName, password: backupPassword, confirm: true });
+    const failRes = await svcC.restoreFromRemote({
+      versionName: vName,
+      password: backupPassword,
+      confirm: true,
+      allowEndpointChange: true,
+    });
     assert.equal(failRes.ok, false);
     assert.equal(failRes.rolledBack, true);
     assert.equal(stateC.fileCreds.size, 0);

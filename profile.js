@@ -613,6 +613,23 @@ export async function preview(ctx, profile) {
     if (pid) currentByPatchId.set(pid, item);
   }
 
+  const recordEndpointChanges = (patchId, oldOverride, newOverride) => {
+    const oldScan = { refs: [], urls: [], headerPaths: [] };
+    const newScan = { refs: [], urls: [], headerPaths: [] };
+    scanConfigNode(oldOverride, '', oldScan);
+    scanConfigNode(newOverride, '', newScan);
+    const oldUrlMap = new Map(oldScan.urls.map((u) => [u.path, u.url]));
+    for (const u of newScan.urls) {
+      const prev = oldUrlMap.get(u.path);
+      if (prev === u.url) continue;
+      const msg = prev === undefined
+        ? `${patchId}.${u.path}: 新增端点 ${u.url}（请确认密钥发送目标安全）`
+        : `${patchId}.${u.path}: 端点从 ${prev} 变更为 ${u.url}（请确认密钥发送目标安全）`;
+      endpointChanges.push(msg);
+      warnings.push(`⚠️ ${msg}`);
+    }
+  };
+
   const incomingIds = new Set();
   for (const row of profile.rows) {
     if (!row || typeof row !== 'object') continue;
@@ -628,6 +645,11 @@ export async function preview(ctx, profile) {
       if (row.inserted) {
         rowsToAdd.push(patchId);
         changes.push(`新增配置项: ${patchId}${moduleName ? ` (${moduleName})` : ''}`);
+        recordEndpointChanges(
+          patchId,
+          {},
+          row.override && typeof row.override === 'object' ? row.override : {},
+        );
       } else {
         warnings.push(`本机缺少内置/插件行 ${patchId}，若对应插件未安装，恢复配置时可能会跳过。`);
       }
@@ -641,19 +663,7 @@ export async function preview(ctx, profile) {
       changes.push(`更新配置项: ${patchId}`);
 
       // Detect endpoint/baseURL changes on rows that carry credential references
-      const oldScan = { refs: [], urls: [], headerPaths: [] };
-      const newScan = { refs: [], urls: [], headerPaths: [] };
-      scanConfigNode(oldOverride, '', oldScan);
-      scanConfigNode(newOverride, '', newScan);
-      const oldUrlMap = new Map(oldScan.urls.map((u) => [u.path, u.url]));
-      for (const u of newScan.urls) {
-        const prev = oldUrlMap.get(u.path);
-        if (prev && prev !== u.url) {
-          const msg = `${patchId}.${u.path}: 端点从 ${prev} 变更为 ${u.url}（请确认密钥发送目标安全）`;
-          endpointChanges.push(msg);
-          warnings.push(`⚠️ ${msg}`);
-        }
-      }
+      recordEndpointChanges(patchId, oldOverride, newOverride);
     }
   }
 

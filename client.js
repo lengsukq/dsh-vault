@@ -245,7 +245,7 @@ window.__ModuleLoader__.load({
           if (!data.ok) throw new Error(data.error || '状态不可用');
           setStatus(data);
           setDeviceLabel(data.deviceLabel || '');
-          setDavUrl(data.webdav?.url || '');
+          setDavUrl(data.webdav?.url || data.webdav?.defaultUrl || '');
           setDavDir(data.webdav?.remoteDir || '/dsh-vault');
           setDavUser(data.webdav?.username || '');
           setDavAllowHttp(Boolean(data.webdav?.allowInsecureHttp));
@@ -317,7 +317,7 @@ window.__ModuleLoader__.load({
         }
       };
 
-      const handleExport = async () => {
+      const handleExport = async (directDownload = false) => {
         if ((backupPw.length > 0 && backupPw.length < 8) || backupPw !== backupPw2) {
           setMessage({
             kind: 'err',
@@ -332,7 +332,7 @@ window.__ModuleLoader__.load({
         setLoading(true);
         setMessage(null);
         try {
-          const file = window.showSaveFilePicker && await window.showSaveFilePicker({
+          const file = !directDownload && window.showSaveFilePicker && await window.showSaveFilePicker({
             suggestedName: `dsh-vault-${new Date().toISOString().replace(/[:.]/g, '-')}.zip`,
             types: [{ description: '加密备份', accept: { 'application/zip': ['.zip'] } }],
           });
@@ -593,8 +593,9 @@ window.__ModuleLoader__.load({
                   : '可留空：使用本机密钥加密，仅这台设备能恢复；通过 WebDAV 迁移建议设置密码。')),
             !local && !status?.webdav?.configured
               ? h('button', { className: 'dsh-vault-btn', disabled: loading, onClick: () => switchTab('webdav') }, '配置 WebDAV')
-              : h('button', { className: 'dsh-vault-btn dsh-vault-btn-primary', disabled: loading, onClick: local ? handleExport : handleUpload },
-                local ? (window.showSaveFilePicker ? '保存本地备份…' : '下载本地备份') : '加密并上传'),
+              : h('button', { className: 'dsh-vault-btn dsh-vault-btn-primary', disabled: loading, onClick: local ? () => handleExport(false) : handleUpload },
+                local ? (window.showSaveFilePicker ? '导出本地备份…' : '下载本地备份') : '加密并上传'),
+            local && window.showSaveFilePicker && h('button', { className: 'dsh-vault-btn', disabled: loading, onClick: () => handleExport(true) }, '直接下载 ZIP'),
           ),
         ),
         h('div', { className: 'dsh-vault-card' },
@@ -713,7 +714,7 @@ window.__ModuleLoader__.load({
 
       const renderRollbacksTab = () => h('div', { className: 'dsh-vault-card' },
         h('h3', { className: 'dsh-vault-card-title' }, '本机加密回滚点'),
-        h('div', { className: 'dsh-vault-sub' }, '每次恢复前都会自动在本机生成加密回滚快照。无密码回滚点可直接留空；否则请输入当时使用的备份密码：'),
+        h('div', { className: 'dsh-vault-sub' }, '每次恢复前都会自动在本机生成加密回滚快照。新版回滚点使用本机密钥加密，可直接留空；旧版回滚点请输入当时使用的备份密码：'),
         h('input', {
           className: 'dsh-vault-input',
           type: 'password',
@@ -738,8 +739,8 @@ window.__ModuleLoader__.load({
         h('h3', { className: 'dsh-vault-card-title' }, 'WebDAV 服务器配置'),
         h('div', { className: 'dsh-vault-row' },
           h('label', { className: 'dsh-vault-field' },
-            h('span', { className: 'dsh-vault-label' }, 'WebDAV 地址（默认要求 HTTPS）'),
-            h('input', { className: 'dsh-vault-input', value: davUrl, placeholder: 'https://dav.example.com/dav', onChange: (e) => setDavUrl(e.target.value) }),
+            h('span', { className: 'dsh-vault-label' }, 'WebDAV 地址（默认坚果云，可改）'),
+            h('input', { className: 'dsh-vault-input', value: davUrl, placeholder: status?.webdav?.defaultUrl || 'https://dav.jianguoyun.com/dav/', onChange: (e) => setDavUrl(e.target.value) }),
           ),
           h('label', { className: 'dsh-vault-field' },
             h('span', { className: 'dsh-vault-label' }, '备份目录'),
@@ -766,6 +767,8 @@ window.__ModuleLoader__.load({
           h('input', { type: 'checkbox', checked: davAllowHttp, onChange: (e) => setDavAllowHttp(e.target.checked) }),
           '允许非本机 HTTP（仅建议可信内网使用）',
         ),
+        h('div', { className: 'dsh-vault-sub' },
+          '坚果云 WebDAV 默认地址为 https://dav.jianguoyun.com/dav/；账号填登录邮箱，密码填坚果云「安全设置」中生成的应用密码（不是登录密码）。'),
         h('div', { className: 'dsh-vault-row' },
           h('button', { className: 'dsh-vault-btn dsh-vault-btn-primary', disabled: loading, onClick: handleSaveDav }, '保存配置'),
           h('button', { className: 'dsh-vault-btn', disabled: loading, onClick: handleTestDav }, '测试读写'),
@@ -824,6 +827,9 @@ window.__ModuleLoader__.load({
       const [prices, setPrices] = useState([]);
       const [peers, setPeers] = useState([]);
       const [identity, setIdentity] = useState(null);
+      const [lan, setLan] = useState(null);
+      const [lanSubnetInput, setLanSubnetInput] = useState('');
+      const [lanAllowEndpoint, setLanAllowEndpoint] = useState({});
       const [saving, setSaving] = useState(false);
       const [error, setError] = useState('');
       const [message, setMessage] = useState('');
@@ -878,10 +884,16 @@ window.__ModuleLoader__.load({
             setPrices(data.prices || []);
           }
           if (tab === 'devices') {
-            const data = await apiJson('/api/console/peers');
+            const [data, lanData] = await Promise.all([
+              apiJson('/api/console/peers'),
+              apiJson('/api/console/lan/state'),
+            ]);
             if (ticket !== latest.current) return;
             if (!data.ok) throw new Error(data.error || '读取失败，请重试');
             setPeers(data.peers || []);
+            if (!lanData.ok) throw new Error(lanData.error || '读取局域网状态失败');
+            setLan(lanData);
+            if (Array.isArray(lanData.peers)) setPeers(lanData.peers);
           }
           setError('');
         } catch (e) {
@@ -894,17 +906,17 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         if (tab === 'backup') return;
         load();
-        const timer = setInterval(load, 20000);
+        const timer = setInterval(load, tab === 'devices' ? 4000 : 20000);
         return () => { latest.current++; clearInterval(timer); };
       }, [load]);
 
-      async function mutate(path, payload, next) {
+      async function mutate(path, payload, next, doneText = '操作完成') {
         setSaving(true); setError(''); setMessage('');
         try {
           const data = await apiJson(path, payload);
           if (!data.ok) throw new Error(data.error || '操作失败');
           if (next) next(data);
-          setMessage('操作完成');
+          setMessage(typeof doneText === 'function' ? doneText(data) : doneText);
           await load();
         } catch (e) { setError(e.message); }
         finally { setSaving(false); }
@@ -1176,7 +1188,133 @@ window.__ModuleLoader__.load({
 
       function renderDevices() {
         const field = (label, key, opts={})=>consoleField(label,peer[key],value=>setPeer(p=>({...p,[key]:value})),opts);
+        const lanInfo = lan || {};
+        const discovered = (lanInfo.discovered || []).filter(d => d.id !== lanInfo.self?.id);
+        const incomingPairs = lanInfo.pendingIncoming || [];
+        const configOffers = lanInfo.configOffers || [];
+        const pairStatus = {
+          requesting: '正在发送请求', pending: '等待对方确认', approved: '正在完成配对',
+          done: '已完成', rejected: '对方已拒绝', expired: '已过期', error: '请求失败',
+        };
+        const configStatus = {
+          pending: '等待本机确认', applying: '正在应用', applied: '已应用',
+          rejected: '已拒绝', failed: '失败', expired: '已过期', error: '请求失败',
+        };
+        const outgoingConfigStatus = {
+          pending: '等待对方确认', applying: '对方正在应用', applied: '已应用',
+          rejected: '对方已拒绝', failed: '对方应用失败', expired: '已过期', error: '请求失败',
+        };
+        const textList = (title, items) => items?.length ? h('details', null,
+          h('summary', { className: 'dsh-vault-sub' }, title),
+          h('ul', { className: 'dsh-vault-ul' }, items.map((item, i) => h('li', { key: i }, item)))) : null;
+        const lanCard = h('div',{className:'dsh-vault-card'},
+          h('div',{className:'dsh-vault-row',style:{justifyContent:'space-between'}},
+            h('div',null,
+              h('h3',{className:'dsh-vault-card-title'},'局域网互联'),
+              h('div',{className:'dsh-vault-sub'},'自动发现同网段与指定私有网段中的 DSH Console；EasyTier / Tailscale 等虚拟网卡按网卡实际私有网段扫描。互联需对方确认。')),
+            h('button',{className:'dsh-vault-btn',disabled:saving||!lanInfo.running,
+              onClick:()=>mutate('/api/console/lan/scan',{},d=>setLan(d),'已触发局域网扫描')},'扫描局域网')),
+          h('div',{className:'dsh-vault-alert dsh-vault-alert-warn'},
+            '局域网发现与互联走 HTTP，不是 TLS。请只在可信局域网或私有组网中使用；如需关闭，请在启动 DSH 前设置 DSH_CONSOLE_LAN=0。'),
+          lanInfo.error && h('div',{className:'dsh-vault-alert dsh-vault-alert-err'},lanInfo.error),
+          lanInfo.discoveryError && h('div',{className:'dsh-vault-alert dsh-vault-alert-warn'},'局域网发现未启动：'+lanInfo.discoveryError),
+          lanInfo.configError && h('div',{className:'dsh-vault-alert dsh-vault-alert-warn'},lanInfo.configError),
+          !lanInfo.running && !lanInfo.error && h('div',{className:'dsh-vault-sub'},'正在启动局域网桥接…'),
+          h('div',{className:'dsh-vault-sub'},
+            '本机局域网地址：' + ((lanInfo.localAddresses||[]).join('、') || '无可用的私有 IPv4 地址')),
+          h('div',{className:'dsh-vault-sub'},
+            '自动扫描子网：' + ((lanInfo.subnets?.auto||[]).map(s =>
+              s.cidr + (s.interface ? '（'+s.interface+'）' : '') + (s.truncated ? '（按 /24 截取）' : '')).join('、') || '未识别')),
+          h('div',{className:'dsh-vault-row'},
+            h('input',{className:'dsh-vault-input',style:{flex:1,minWidth:220},value:lanSubnetInput,
+              placeholder:'额外私有子网，如 10.0.111.0/24',
+              onChange:e=>setLanSubnetInput(e.target.value)}),
+            h('button',{className:'dsh-vault-btn',disabled:saving||!lanSubnetInput.trim(),
+              onClick:()=>mutate('/api/console/lan/subnets/add',{cidr:lanSubnetInput.trim()},d=>{
+                setLan(d); setLanSubnetInput('');
+              },'已添加发现子网并开始扫描')},'添加子网')),
+          (lanInfo.subnets?.custom||[]).length > 0 && h('div',{className:'dsh-vault-list'},
+            lanInfo.subnets.custom.map(cidr => h('div',{key:cidr,className:'dsh-vault-item'},
+              h('span',{className:'dsh-vault-mono'},cidr),
+              h('button',{className:'dsh-vault-btn',disabled:saving,
+                onClick:()=>mutate('/api/console/lan/subnets/remove',{cidr},d=>setLan(d),'已移除发现子网')},'移除')))),
+          incomingPairs.length > 0 && h('div',{className:'dsh-vault-alert dsh-vault-alert-warn'},
+            h('strong',null,'待确认的互联请求'),
+            incomingPairs.map(item => h('div',{key:item.requestId,className:'dsh-vault-item'},
+              h('div',null,
+                h('strong',null,item.fromName),
+                h('div',{className:'dsh-vault-sub'},`${item.address}:${item.port} · 设备 ${item.fromId}`)),
+              h('div',{className:'dsh-vault-row'},
+                h('button',{className:'dsh-vault-btn dsh-vault-btn-primary',disabled:saving,
+                  onClick:()=>mutate('/api/console/lan/pair/approve',{requestId:item.requestId},d=>setLan(d),'已允许互联，等待对方完成配对')},'允许互联'),
+                h('button',{className:'dsh-vault-btn',disabled:saving,
+                  onClick:()=>mutate('/api/console/lan/pair/reject',{requestId:item.requestId},d=>setLan(d),'已拒绝互联请求')},'拒绝'))))),
+          discovered.length > 0
+            ? h('div',{className:'dsh-vault-list'},discovered.map(d => {
+                const already = peers.some(p => p.id === d.id);
+                const outgoing = (lanInfo.outgoingPairs||[]).filter(o => o.targetId === d.id).at(-1);
+                const waiting = outgoing && ['requesting','pending','approved'].includes(outgoing.status);
+                return h('div',{key:d.id,className:'dsh-vault-item'},
+                  h('div',null,
+                    h('strong',null,d.name),
+                    h('div',{className:'dsh-vault-sub'},`${d.host}:${d.port} · 最近发现 ${new Date(d.lastSeen).toLocaleTimeString()}${outgoing?.error ? ' · '+outgoing.error : ''}`)),
+                  already
+                    ? h('span',{className:'dsh-vault-badge dsh-vault-badge-ok'},'已互联')
+                    : waiting
+                      ? h('span',{className:'dsh-vault-badge'},pairStatus[outgoing.status] || outgoing.status)
+                      : h('button',{className:'dsh-vault-btn dsh-vault-btn-primary',disabled:saving,
+                          onClick:()=>mutate('/api/console/lan/pair/request',{deviceId:d.id},x=>setLan(x),'互联请求已发送，请在对方设备页确认')},
+                          outgoing?.status === 'error' ? '重试互联' : '一键互联'));
+              }))
+            : h('div',{className:'dsh-vault-sub'},'尚未发现其他设备。确认对方已运行 DSH Console 并在同一网段，然后点击「扫描局域网」；EasyTier 等组网也可以在上方添加子网后扫描。'),
+        );
+
+        const configOfferCard = configOffers.length > 0 && h('div',{className:'dsh-vault-card'},
+          h('h3',{className:'dsh-vault-card-title'},'收到的配置同步'),
+          h('div',{className:'dsh-vault-sub'},'对方发送的配置不会自动生效。请核对预览，确认后才会写入本机并自动创建回滚点。'),
+          configOffers.map(item => {
+            const endpoints = item.summary?.endpointChanges || [];
+            const allowThis = Boolean(lanAllowEndpoint[item.requestId]);
+            return h('div',{key:item.requestId,className:'dsh-vault-item',style:{alignItems:'stretch'}},
+              h('div',null,
+                h('strong',null,item.fromName),
+                h('div',{className:'dsh-vault-sub'},
+                  `${configStatus[item.status] || item.status} · 模型提供商 ${item.summary?.modelProviderCount || 0} · 配置 ${item.summary?.rowCount || 0} 行`),
+                item.error && h('div',{className:'dsh-vault-alert dsh-vault-alert-err'},item.error),
+                textList('查看配置变更', item.summary?.changes),
+                textList('查看提醒', item.summary?.warnings),
+                textList('API 端点变更（需要确认）', endpoints),
+                item.result?.rollbackId && h('div',{className:'dsh-vault-sub'},'本机回滚点：'+item.result.rollbackId),
+                item.result?.restartRequired?.length > 0 && h('div',{className:'dsh-vault-alert dsh-vault-alert-warn',role:'status'},
+                  h('strong',null,'需要重启 DSH 后生效'),
+                  h('ul',{className:'dsh-vault-ul'},item.result.restartRequired.map((text,i)=>h('li',{key:i},text)))),
+                item.result?.reauthNeeded?.length > 0 && h('div',{className:'dsh-vault-alert dsh-vault-alert-warn',role:'status'},
+                  h('strong',null,'需要重新授权'),
+                  h('ul',{className:'dsh-vault-ul'},item.result.reauthNeeded.map((r,i)=>h('li',{key:i},r.key||String(r))))),
+                textList('应用后的提醒', item.result?.warnings)),
+              item.status === 'pending' && h('div',null,
+                endpoints.length > 0 && h('label',{className:'dsh-vault-check'},
+                  h('input',{type:'checkbox',checked:allowThis,
+                    onChange:e=>setLanAllowEndpoint(prev=>({...prev,[item.requestId]:e.target.checked}))}),
+                  '我已核对并确认上述 API 端点变更安全'),
+                h('div',{className:'dsh-vault-row'},
+                  h('button',{className:'dsh-vault-btn dsh-vault-btn-primary',disabled:saving||(endpoints.length>0&&!allowThis),
+                    onClick:()=>mutate('/api/console/lan/config/apply',{requestId:item.requestId,allowEndpointChange:allowThis},d=>{
+                      setLan(d);
+                      setLanAllowEndpoint(prev=>{const next={...prev};delete next[item.requestId];return next;});
+                    },d=>{
+                      const applied=(d.configOffers||[]).find(x=>x.requestId===item.requestId);
+                      const needs=(applied?.result?.restartRequired?.length||0)+(applied?.result?.reauthNeeded?.length||0);
+                      return needs ? '配置已应用，但有项目需要重启或重新授权，请查看下方提示' : '配置已应用，本机自动回滚点已创建';
+                    })},'应用配置'),
+                  h('button',{className:'dsh-vault-btn',disabled:saving,
+                    onClick:()=>mutate('/api/console/lan/config/reject',{requestId:item.requestId},d=>setLan(d),'已拒绝配置同步')},'拒绝'))));
+          }),
+        );
+
         return h('div',{style:{display:'grid',gap:12}},
+          lanCard,
+          configOfferCard,
           h('div',{className:'dsh-vault-card'},
             h('h3',{className:'dsh-vault-card-title'},'本设备'),
             h('div',{className:'dsh-vault-mono'},stats?.device?.name||'本机'),
@@ -1190,12 +1328,24 @@ window.__ModuleLoader__.load({
               h('h3',{className:'dsh-vault-card-title'},'远程 DSH 设备'),
               h('button',{className:'dsh-vault-btn',disabled:saving,onClick:()=>mutate('/api/console/peers/sync',{}, d=>setPeers(d.peers||[]))},'立即同步')),
             h('div',{className:'dsh-vault-sub'},'需要目标设备也安装 DSH Console，并填写目标设备的 ID 和同步令牌。仅拉取统计元数据，不读取会话正文。'),
-            peers.length ? peers.map(p=>h('div',{className:'dsh-vault-item',key:p.id},
-              h('div',null,h('strong',null,p.name),
-                h('div',{className:'dsh-vault-sub'},p.url+' · '+(p.last_sync?new Date(p.last_sync).toLocaleString():'尚未同步')),
-                p.last_error && h('div',{className:'dsh-vault-alert dsh-vault-alert-err'},p.last_error)),
-              h('button',{className:'dsh-vault-btn dsh-vault-btn-danger',disabled:saving,
-                onClick:()=>{if(window.confirm('移除该设备同步配置？已同步的历史数据会保留。'))mutate('/api/console/peers/delete',{id:p.id},d=>setPeers(d.peers||[]))}},'移除')))
+            peers.length ? peers.map(p=>{
+              const latestConfig = (lanInfo.outgoingConfigs||[]).filter(c=>c.targetId===p.id).at(-1);
+              return h('div',{className:'dsh-vault-item',key:p.id},
+                h('div',null,h('strong',null,p.name),
+                  h('div',{className:'dsh-vault-sub'},p.url+' · '+(p.last_sync?new Date(p.last_sync).toLocaleString():'尚未同步')+(p.lan?' · 局域网':'')),
+                  p.last_error && h('div',{className:'dsh-vault-alert dsh-vault-alert-err'},p.last_error),
+                  latestConfig && h('div',{className:'dsh-vault-sub'},'配置同步：'+(outgoingConfigStatus[latestConfig.status]||latestConfig.status)+(latestConfig.error?' · '+latestConfig.error:''))),
+                h('div',{className:'dsh-vault-row'},
+                  p.lan && h('button',{className:'dsh-vault-btn',disabled:saving,
+                    onClick:()=>{if(window.confirm(`将通过局域网 HTTP（非 TLS）把本机配置和可迁移 API Key 发送给 ${p.name}。请确认对方是可信设备；对方确认前不会生效，继续？`))mutate('/api/console/lan/config/push',{peerId:p.id},d=>setLan(d),'配置同步请求已发送，等待对方预览并确认')}},'一键同步配置'),
+                  h('button',{className:'dsh-vault-btn dsh-vault-btn-danger',disabled:saving,
+                    onClick:()=>{
+                      const message = p.lan
+                        ? '移除该设备并撤销它的局域网访问授权？已同步的历史数据会保留。'
+                        : '移除该设备同步配置？已同步的历史数据会保留。手动配置的设备共用本机同步令牌，移除不会轮换该令牌。';
+                      if(window.confirm(message))mutate('/api/console/peers/delete',{id:p.id},d=>{setPeers(d.peers||[]);},p.lan?'已移除设备并撤销局域网授权':'已移除远程设备');
+                    }},'移除')));
+            })
               : h('div',{className:'dsh-vault-sub'},'尚未配置远程设备'),
             h('div',{className:'dsh-vault-grid'},field('远程设备 ID','id'),field('设备名称','name'),
               field('DSH 地址','url',{placeholder:'https://dsh.example.com'}),field('同步令牌','token'),

@@ -256,3 +256,21 @@ test('capture and applyProfile read optional services through ctx.get without di
   for (let i = undo.length - 1; i >= 0; i--) await undo[i]();
   assert.equal(target.get('agentDefaultModel').currentSelection().provider, 'local');
 });
+
+test('preview requires explicit confirmation for a new config row with an endpoint', async () => {
+  const target = createMockProfileCtx({ rows: [] });
+  const profile = {
+    rows: [{
+      id: 'include:new-endpoint-plugin',
+      patchId: 'new-endpoint-plugin',
+      name: 'new-endpoint-plugin',
+      inserted: true,
+      override: { apiBase: 'https://new-endpoint.example/v1' },
+    }],
+    secrets: [],
+    defaultModel: null,
+  };
+  const diff = await preview(target, profile);
+  assert.ok(diff.endpointChanges.some(message => message.includes('新增端点')));
+  await assert.rejects(() => applyProfile(target, profile, []), /端点地址变更/);
+});

@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync, readFileSync, writeFileSync, chmodSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { homedir, hostname } from 'node:os';
-import { randomUUID, randomBytes, timingSafeEqual, createCipheriv, createDecipheriv } from 'node:crypto';
+import { randomUUID, randomBytes, timingSafeEqual, createCipheriv, createDecipheriv, createHash } from 'node:crypto';
 
 const DIR = join(homedir(), '.dsh', 'console');
 const DB_PATH = join(DIR, 'metrics.sqlite');
@@ -46,8 +46,8 @@ function peerUrl(value) {
   const url = new URL(String(value));
   if (url.username || url.password || url.search || url.hash) throw new Error('设备地址不得包含账号、查询参数或片段');
   if (url.protocol !== 'https:') {
-    if (url.protocol !== 'http:' || !/^(localhost|127\.0\.0\.1|10\.(?:\d{1,3}\.){2}\d{1,3}|192\.168\.(?:\d{1,3}\.)\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.(?:\d{1,3}\.)\d{1,3})$/.test(url.hostname)) {
-      throw new Error('公网设备必须使用 HTTPS；HTTP 仅允许私有局域网');
+    if (url.protocol !== 'http:' || !/^(localhost|127\.0\.0\.1|10\.(?:\d{1,3}\.){2}\d{1,3}|192\.168\.(?:\d{1,3}\.)\d{1,3}|172\.(?:1[6-9]|2\d|3[01])\.(?:\d{1,3}\.)\d{1,3}|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.(?:\d{1,3}\.)\d{1,3}|169\.254\.(?:\d{1,3}\.)\d{1,3})$/.test(url.hostname)) {
+      throw new Error('公网设备必须使用 HTTPS；HTTP 仅允许私有局域网或组网地址');
     }
   }
   return url.origin;
@@ -101,11 +101,16 @@ export class ConsoleMetrics {
       CREATE TABLE IF NOT EXISTS peers (
         id TEXT PRIMARY KEY, name TEXT NOT NULL, url TEXT NOT NULL,
         token TEXT NOT NULL, access_token TEXT, cursor TEXT,
-        last_sync INTEGER, last_error TEXT
+        last_sync INTEGER, last_error TEXT, lan INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE TABLE IF NOT EXISTS lan_grants (
+        id TEXT PRIMARY KEY, name TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE,
+        created_at INTEGER NOT NULL, last_used INTEGER
       );
     `);
     const peerColumns = this.db.prepare("PRAGMA table_info(peers)").all().map(col=>col.name);
     if (!peerColumns.includes('access_token')) this.db.exec('ALTER TABLE peers ADD COLUMN access_token TEXT');
+    if (!peerColumns.includes('lan')) this.db.exec('ALTER TABLE peers ADD COLUMN lan INTEGER NOT NULL DEFAULT 0');
     const priceColumns = this.db.prepare("PRAGMA table_info(pricing)").all().map(col=>col.name);
     if (!priceColumns.includes('peak_timezone')) this.db.exec("ALTER TABLE pricing ADD COLUMN peak_timezone TEXT NOT NULL DEFAULT 'UTC'");
     const idRow = this.db.prepare("SELECT value FROM metadata WHERE key='device_id'").get();
@@ -353,7 +358,9 @@ export class ConsoleMetrics {
   }
 
   peers() {
-    return { ok: true, peers: this.db.prepare('SELECT id,name,url,last_sync,last_error FROM peers ORDER BY name').all() };
+    const peers = this.db.prepare('SELECT id,name,url,last_sync,last_error,lan FROM peers ORDER BY name').all()
+      .map(row => ({ ...row, lan: Boolean(row.lan) }));
+    return { ok: true, peers };
   }
 
   encrypt(value) {
@@ -378,21 +385,66 @@ export class ConsoleMetrics {
     const id = safeText(data.id, 100), name = safeText(data.name), url = peerUrl(data.url);
     const token = safeText(data.token, 256);
     const accessToken = safeText(data.accessToken || '', 1024);
+    const lan = data.lan === true ? 1 : 0;
     if (!/^[a-zA-Z0-9_-]{8,100}$/.test(id) || !name || !/^[a-f0-9]{64}$/.test(token)) throw new Error('设备 ID、名称或访问令牌无效');
     if (id === this.deviceId) throw new Error('不能添加本设备作为远程设备');
-    this.db.prepare(`INSERT INTO peers(id,name,url,token,access_token) VALUES(?,?,?,?,?)
+    this.db.prepare(`INSERT INTO peers(id,name,url,token,access_token,lan) VALUES(?,?,?,?,?,?)
       ON CONFLICT(id) DO UPDATE SET name=excluded.name,url=excluded.url,token=excluded.token,
-      access_token=excluded.access_token,cursor=NULL,last_error=NULL`)
-      .run(id,name,url,this.encrypt(token),this.encrypt(accessToken));
+      access_token=excluded.access_token,lan=excluded.lan,cursor=NULL,last_error=NULL`)
+      .run(id,name,url,this.encrypt(token),this.encrypt(accessToken),lan);
     return this.peers();
+  }
+
+  /** Internal lookup that returns the decrypted peer credential for LAN pairing/config sync only. */
+  getPeerCredentials(id) {
+    const row = this.db.prepare('SELECT * FROM peers WHERE id=?').get(safeText(id, 100));
+    if (!row) return null;
+    return {
+      id: row.id,
+      name: row.name,
+      url: row.url,
+      token: this.decrypt(row.token),
+      accessToken: row.access_token ? this.decrypt(row.access_token) : '',
+      lan: Boolean(row.lan),
+    };
   }
 
   deletePeer(id) {
-    this.db.prepare('DELETE FROM peers WHERE id=?').run(safeText(id,100));
+    const peerId = safeText(id,100);
+    this.db.prepare('DELETE FROM peers WHERE id=?').run(peerId);
+    this.db.prepare('DELETE FROM lan_grants WHERE id=?').run(peerId);
     return this.peers();
   }
 
-  checkPeer(token) { return secureMatch(token,this.peerToken); }
+  issueLanGrant(granteeId, name) {
+    const token = randomBytes(32).toString('hex');
+    this.registerLanGrant(granteeId, name, token);
+    return token;
+  }
+
+  registerLanGrant(granteeId, name, token) {
+    const id = safeText(granteeId, 100);
+    const label = safeText(name, 180);
+    if (!/^[a-zA-Z0-9_-]{8,100}$/.test(id) || !label || !/^[a-f0-9]{64}$/.test(token)) {
+      throw new Error('局域网授权信息无效');
+    }
+    const hash = createHash('sha256').update(token).digest('hex');
+    this.db.prepare(`INSERT INTO lan_grants(id,name,token_hash,created_at,last_used) VALUES(?,?,?,?,NULL)
+      ON CONFLICT(id) DO UPDATE SET name=excluded.name,token_hash=excluded.token_hash,
+      created_at=excluded.created_at,last_used=NULL`).run(id,label,hash,now());
+  }
+
+  resolvePeerToken(token) {
+    const raw = typeof token === 'string' ? token : '';
+    if (!raw || raw.length > 256) return null;
+    if (secureMatch(raw, this.peerToken)) return { kind: 'global' };
+    if (!/^[a-f0-9]{64}$/.test(raw)) return null;
+    const hash = createHash('sha256').update(raw).digest('hex');
+    const row = this.db.prepare('SELECT id,name FROM lan_grants WHERE token_hash=?').get(hash);
+    return row ? { kind: 'grant', id: row.id, name: row.name } : null;
+  }
+
+  checkPeer(token) { return this.resolvePeerToken(token) !== null; }
 
   exportPeer(cursor = '', limit = 500) {
     this.flush();

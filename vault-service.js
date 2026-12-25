@@ -26,6 +26,7 @@ import {
   downloadVersion as webdavDownload,
   deleteVersion as webdavDelete,
   generateVersionName,
+  DEFAULT_WEBDAV_URL,
 } from './webdav.js';
 
 const ROLLBACK_NAME_RE = /^rollback-[0-9TZ-]+-[a-f0-9]{8}\.zip$/;
@@ -364,11 +365,10 @@ export function createVaultService(ctx, options = {}) {
     const local = await readLocalConfig();
     let rollback = null;
     if (!opts.skipRollback) {
-      rollback = await saveRollbackSnapshot(
-        secret,
-        local.deviceLabel,
-        manifest.keyMode === 'local' ? 'local' : 'password',
-      );
+      // Automatic rollback points belong to this device and should never
+      // require remembering the password of a temporary transfer backup.
+      const rollbackSecret = await getLocalBackupKey({ create: true });
+      rollback = await saveRollbackSnapshot(rollbackSecret, local.deviceLabel, 'local');
     }
 
     const undo = [];
@@ -452,6 +452,7 @@ export function createVaultService(ctx, options = {}) {
         busy,
         webdav: {
           url: local.url,
+          defaultUrl: DEFAULT_WEBDAV_URL,
           remoteDir: local.remoteDir,
           username: local.username,
           hasPassword: Boolean(pw),

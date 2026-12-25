@@ -6,6 +6,7 @@
  */
 import { createVaultService } from './vault-service.js';
 import { ConsoleMetrics } from './console-metrics.js';
+import { LanLink } from './lan.js';
 
 export const name = 'dsh-vault';
 export const inject = ['credentials', 'configEditor', 'pluginManager'];
@@ -85,6 +86,8 @@ function errorResponse(res, err, defaultStatus = 400) {
 export function apply(ctx, config) {
   const service = createVaultService(ctx, config && typeof config === 'object' ? config : {});
   const metrics = new ConsoleMetrics();
+  const lan = new LanLink({ metrics, vaultService: service });
+  void lan.start().catch(error => console.warn('DSH Console LAN start:', error?.message));
 
   // DSH 0.3.0-rc.4 publishes committed, globally scoped session events.
   // A nested injection waits for the session service without delaying the Vault.
@@ -94,7 +97,10 @@ export function apply(ctx, config) {
       catch (error) { console.warn('DSH Console event capture:', error?.message); }
     });
   });
-  ctx.effect(() => async () => metrics.close(), 'dsh-console: metrics database');
+  ctx.effect(() => async () => {
+    await lan.close();
+    await metrics.close();
+  }, 'dsh-console: runtime');
 
   ctx.inject(['webServer'], (webCtx) => {
     const regJsonPost = (path, handler) => webCtx.webServer.register({
@@ -150,6 +156,7 @@ export function apply(ctx, config) {
       regConsoleGet('/api/console/export', (q) => metrics.exportRequests(q)),
       regConsoleGet('/api/console/pricing', () => metrics.prices()),
       regConsoleGet('/api/console/peers', () => metrics.peers()),
+      regConsoleGet('/api/console/lan/state', () => lan.state()),
       regConsoleGet('/api/console/peer/export', (q) => metrics.exportPeer(q.cursor, q.limit), true),
       regJsonPost('/api/console/pricing/save', (body) => metrics.savePrice(body)),
       regJsonPost('/api/console/peers/save', (body) => metrics.savePeer(body)),
@@ -158,6 +165,18 @@ export function apply(ctx, config) {
         await metrics.syncPeers();
         return metrics.peers();
       }),
+      regJsonPost('/api/console/lan/scan', () => lan.scan()),
+      regJsonPost('/api/console/lan/pair/request', (body) => lan.requestPair(body.deviceId)),
+      regJsonPost('/api/console/lan/pair/approve', (body) => lan.approvePair(body.requestId)),
+      regJsonPost('/api/console/lan/pair/reject', (body) => lan.rejectPair(body.requestId)),
+      regJsonPost('/api/console/lan/config/push', (body) => lan.pushConfig(body.peerId)),
+      regJsonPost('/api/console/lan/config/apply', (body) => lan.applyConfigOffer(
+        body.requestId,
+        { allowEndpointChange: body.allowEndpointChange === true },
+      )),
+      regJsonPost('/api/console/lan/config/reject', (body) => lan.rejectConfigOffer(body.requestId)),
+      regJsonPost('/api/console/lan/subnets/add', (body) => lan.addSubnet(body.cidr)),
+      regJsonPost('/api/console/lan/subnets/remove', (body) => lan.removeSubnet(body.cidr)),
       regJsonPost('/api/console/device/identity', () => ({
         ok: true, ...metrics.identity(true),
       })),
