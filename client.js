@@ -45,7 +45,7 @@ window.__ModuleLoader__.load({
         .dsh-vault-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
         .dsh-vault-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(140px,100%), 1fr)); gap: 10px; align-items: end; }
         @container (max-width:440px) { .dsh-vault-grid:has(.dsh-vault-field) { grid-template-columns: 1fr; } }
-        .dsh-vault { --line:var(--dsw-alias-border-l2); --muted:var(--dsw-alias-label-secondary); --blue:var(--dsw-alias-state-business-primary); --soft:var(--dsw-alias-border-l1); font-variant-numeric:tabular-nums; }
+        .dsh-vault { --line:var(--dsw-alias-border-l2); --muted:var(--dsw-alias-label-secondary); --blue:var(--ink); --soft:var(--dsw-alias-border-l1); font-variant-numeric:tabular-nums; }
         .dsh-vault :is(input,select,summary,button):focus-visible {outline:2px solid var(--blue);outline-offset:2px}
         .dsh-vault .dsh-vault-tabs {background:var(--soft)}
         .dsh-vault-nav {display:flex;gap:clamp(8px,4cqw,28px);border-bottom:1px solid var(--line)}
@@ -127,6 +127,23 @@ window.__ModuleLoader__.load({
         @keyframes dshVaultBar { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
         .dsh-vault-ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
         .dsh-vault-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; }
+        .dsh-vault-actions {display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;border-top:1px solid var(--line);padding-top:12px}
+        .dsh-vault-hint {border-radius:10px;background:var(--soft);padding:10px 12px;font-size:12px}
+        .dsh-vault-hint strong {display:block;margin-bottom:3px;font-size:13px}
+        .dsh-vault-hint[data-invalid=true] {border-inline-start:3px solid var(--dsw-alias-state-error-primary)}
+        .dsh-vault-check input {flex:none;accent-color:var(--blue);width:16px;height:16px}
+        .dsh-vault-editor {border:0;margin:0;min-inline-size:0}
+        .dsh-vault-editor:disabled {opacity:.7}
+        .dsh-vault .dsh-vault-btn {max-width:100%;white-space:normal}
+        .dsh-vault :disabled {cursor:not-allowed}
+        @container (max-width:480px) {
+          .dsh-vault .dsh-vault-actions {display:grid;grid-template-columns:minmax(0,1fr)}
+          .dsh-vault-actions .dsh-vault-btn {justify-content:center}
+          .dsh-vault .dsh-vault-row > .dsh-vault-field {flex-basis:100%}
+          .dsh-vault-card :is(.dsh-vault-input,.dsh-vault-btn,.dsh-vault-check) {min-height:44px}
+          .dsh-vault-card .dsh-vault-grid:has(.dsh-vault-stat) {grid-template-columns:repeat(2,minmax(0,1fr))}
+          .dsh-vault-option {padding:11px}
+        }
         .dv-logs {display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
         .dv-search {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
         .dv-search input {width:100%}
@@ -183,6 +200,54 @@ window.__ModuleLoader__.load({
           .dv-search {grid-template-columns:1fr}
           .dv-request-info div {grid-template-columns:1fr;gap:2px}
         }
+.dsh-vault { --ink:#3256bc; --paper:var(--dsw-alias-bg-layer-1); --line:var(--dsw-alias-border-l2); --dim:var(--dsw-alias-label-secondary); --wash:color-mix(in srgb,var(--ink) 8%,var(--paper)); --edge:color-mix(in srgb,var(--ink) 30%,var(--line)); }
+body[data-ds-dark-theme] .dsh-vault { --ink:#a4bdff }
+
+.dsh-vault {--blue:var(--ink);--soft:color-mix(in srgb,var(--ink) 6%,var(--paper));--mint:#007463;--purple:#7544b5;--dsw-alias-brand-primary:var(--ink);--dsw-alias-chart-tools:#9357dc;--dsw-alias-chart-system:#43bfad}
+body[data-ds-dark-theme] .dsh-vault {--mint:#63ddc4;--purple:#cda6ff;--dsw-alias-chart-tools:#c289ff;--dsw-alias-chart-system:#38b399}
+.dsh-vault-title {display:flex;align-items:center;gap:11px;font-size:20px;letter-spacing:-.025em}
+.dv-logo {width:38px;height:38px;padding:8px;color:white;border-radius:12px;background:linear-gradient(135deg,#245ed4,#7751cf)}
+.dsh-vault-nav {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--soft);border:0;gap:4px;padding:4px;border-radius:14px}
+.dsh-vault-nav button {display:flex;gap:7px;align-items:center;justify-content:center;font-weight:500;min-height:40px;padding:6px 2px;border:0;border-radius:10px}
+.dsh-vault-nav button:last-child {margin:0}
+.dsh-vault-nav button[aria-pressed=true],.dv-toggle button[aria-pressed=true],.dsh-vault-tab.active {background:var(--paper);color:var(--ink);box-shadow:0 1px 6px #20376518}
+.dsh-vault-nav button:hover,.dv-breakdown details[open]>summary {color:var(--ink)}
+.dsh-vault .dsh-vault-btn:not(.dsh-vault-btn-danger):not(.dsh-vault-btn-primary) {background:var(--paper);border-color:var(--line);font-weight:500}
+.dsh-vault .dsh-vault-btn:not(.dsh-vault-btn-danger):not(.dsh-vault-btn-primary):enabled:hover {color:var(--ink);background:var(--wash);border-color:var(--edge)}
+.dsh-vault .dsh-vault-btn-primary {background:#355cca;border-color:transparent;color:white;font-weight:600}
+.dsh-vault :is(.dsh-vault-btn,.dsh-vault-input){border-radius:10px}
+.dv-filters .dsh-vault-btn {color:var(--ink)}
+.dv-panel,.dsh-vault-card,.dv-breakdown {border-radius:17px;box-shadow:0 3px 12px #132b5207}
+.dv-totals {gap:10px;border:0;padding:0;margin-bottom:24px}
+.dv-totals .dv-total {--metric:var(--ink);background:color-mix(in srgb,var(--metric) 8%,var(--paper));border:none;border-radius:13px;padding:clamp(12px,2cqw,18px)}
+.dv-total:nth-child(2){--metric:var(--mint)}
+.dv-total:nth-child(3){--metric:var(--purple)}
+.dv-total strong,.dv-total>.dv-note:first-child {color:var(--metric)}
+.dv-total>.dv-note:first-child{font-weight:600;display:flex;gap:6px;align-items:center;font-size:13px}
+.dv-metric-icon,.dv-nav-icon{width:17px;height:17px;flex:none}
+.dv-total strong {font-size:clamp(19px,3.5cqw,26px);margin:6px 0;font-weight:650;letter-spacing:-.035em}
+.dv-total small{color:inherit}
+.dv-plot {height:155px;background:repeating-linear-gradient(to top,var(--line) 0 1px,transparent 1px 25%);margin-top:16px}
+.dv-column {border-radius:7px 7px 2px 2px}
+.dv-breakdown details>summary:before {content:'';height:15px;width:4px;flex:none;background:var(--ink);border-radius:2px}
+.dv-breakdown details:nth-child(2)>summary:before{background:var(--mint)}
+.dv-breakdown details:nth-child(3)>summary:before{background:var(--purple)}
+.dv-breakdown details:nth-child(4)>summary:before{background:#e88e35}
+.dv-breakdown details>summary{padding:16px;gap:9px}
+.dv-request[open] summary {color:var(--ink)}
+.dv-empty {padding:28px 16px;background:var(--soft);border-radius:14px;text-align:center;color:var(--muted)}
+.dsh-vault-option:has(:checked){background:var(--wash);border-color:var(--edge)}
+.dsh-vault-option:hover {border-color:var(--ink)}
+.dsh-vault-card-title {font-size:15px}
+@container(max-width:505px){
+ .dsh-vault-nav button{flex-direction:column;gap:4px;font-size:12px;min-height:52px}
+ .dv-totals {grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px}
+ .dv-totals .dv-total:last-child{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:12px}
+ .dv-total:last-child strong{margin:0}
+ .dv-total .dv-note{line-height:1.5}
+ .dv-breakdown details>summary{padding:13px 10px}
+}
+@media(pointer:coarse){.dsh-vault :is(.dv-toggle button,.dsh-vault-btn,.dsh-vault-input,.dsh-vault-tab){min-height:44px}}
       `;
       document.head.appendChild(style);
       return () => {
@@ -210,11 +275,12 @@ window.__ModuleLoader__.load({
       return `${(num / (1024 * 1024)).toFixed(2)} MB`;
     }
 
-    function VaultSection() {
+    function VaultSection({ text, loading, setLoading, onDirtyChange }) {
       const [local, setLocal] = useState(true);
       const [tab, setTab] = useState('backup');
       const [status, setStatus] = useState(null);
-      const [loading, setLoading] = useState(false);
+      const [initializing, setInitializing] = useState(true);
+      const [versionsLoaded, setVersionsLoaded] = useState(false);
       const [message, setMessage] = useState(null); // { kind: 'ok'|'warn'|'err', text }
 
       // Backup tab state
@@ -239,16 +305,32 @@ window.__ModuleLoader__.load({
       const [davPw, setDavPw] = useState('');
       const [davAllowHttp, setDavAllowHttp] = useState(false);
 
+      const saved = status?.webdav;
+      const dirty = status && (davUrl !== (saved?.url || saved?.defaultUrl || '') || davDir !== (saved?.remoteDir || '/dsh-vault') ||
+        davUser !== (saved?.username || '') || davPw !== '' || davAllowHttp !== Boolean(saved?.allowInsecureHttp) || deviceLabel !== (status.deviceLabel || ''));
+      useEffect(() => {
+        onDirtyChange(Boolean(dirty));
+        return () => onDirtyChange(false);
+      }, [dirty, onDirtyChange]);
+      const shortPassword = backupPw.length > 0 && backupPw.length < 8;
+      const mismatch = backupPw !== backupPw2;
+      const invalidPassword = shortPassword || mismatch;
+      const needsEndpointApproval = Boolean(inspection?.endpointChanges?.length && !allowEndpoint);
+
+      function applyStatus(data) {
+        setStatus(data);
+        setDeviceLabel(data.deviceLabel || '');
+        setDavUrl(data.webdav?.url || data.webdav?.defaultUrl || '');
+        setDavDir(data.webdav?.remoteDir || '/dsh-vault');
+        setDavUser(data.webdav?.username || '');
+        setDavAllowHttp(Boolean(data.webdav?.allowInsecureHttp));
+      }
+
       const loadStatus = useCallback(async () => {
         try {
           const data = await apiJson('/api/vault/status');
           if (!data.ok) throw new Error(data.error || '状态不可用');
-          setStatus(data);
-          setDeviceLabel(data.deviceLabel || '');
-          setDavUrl(data.webdav?.url || data.webdav?.defaultUrl || '');
-          setDavDir(data.webdav?.remoteDir || '/dsh-vault');
-          setDavUser(data.webdav?.username || '');
-          setDavAllowHttp(Boolean(data.webdav?.allowInsecureHttp));
+          applyStatus(data);
         } catch (err) {
           setMessage({ kind: 'err', text: `读取状态失败: ${err.message}` });
         }
@@ -275,6 +357,7 @@ window.__ModuleLoader__.load({
           const data = await apiJson('/api/vault/versions/list', {});
           if (!data.ok) throw new Error(data.error || '加载版本失败');
           setVersions(data.versions || []);
+          setVersionsLoaded(true);
         } catch (err) {
           setMessage({ kind: 'err', text: err.message });
         } finally {
@@ -283,7 +366,7 @@ window.__ModuleLoader__.load({
       }, []);
 
       useEffect(() => {
-        loadStatus();
+        loadStatus().finally(() => setInitializing(false));
       }, [loadStatus]);
 
       const handleUpload = async () => {
@@ -309,6 +392,8 @@ window.__ModuleLoader__.load({
           });
           setBackupPw('');
           setBackupPw2('');
+          setVersions([]);
+          setVersionsLoaded(false);
           await loadStatus();
         } catch (err) {
           setMessage({ kind: 'err', text: err.message });
@@ -423,11 +508,13 @@ window.__ModuleLoader__.load({
       };
 
       const handleConfirmRestore = async () => {
-        if (!inspection) return;
+        if (!inspection || loading) return;
         if ((inspection.endpointChanges || []).length > 0 && !allowEndpoint) {
           setMessage({ kind: 'warn', text: '存在端点地址变更，请先勾选确认。' });
           return;
         }
+        const source = localFile?.name || selectedVersion;
+        if (!source || !window.confirm(text('恢复将修改本机配置。确认使用以下备份？', 'Restore will change this device’s configuration. Use this backup?') + '\n' + source)) return;
         setLoading(true);
         setMessage(null);
         try {
@@ -485,8 +572,9 @@ window.__ModuleLoader__.load({
           });
           if (!data.ok) throw new Error(data.error || '保存失败');
           setDavPw('');
-          if (!data.ok) throw new Error(data.error || '状态不可用');
-          setStatus(data);
+          applyStatus(data);
+          setVersions([]);
+          setVersionsLoaded(false);
           setMessage({ kind: 'ok', text: 'WebDAV 配置已保存（密码仅写入本机凭据库，不会纳入备份）。' });
         } catch (err) {
           setMessage({ kind: 'err', text: err.message });
@@ -510,6 +598,7 @@ window.__ModuleLoader__.load({
       };
 
       const handleRollback = async (rollbackId) => {
+        if (loading || !window.confirm(text('回滚会替换当前配置。确认恢复到以下快照？', 'Rollback will replace current settings. Restore this snapshot?') + '\n' + rollbackId)) return;
         setLoading(true);
         setMessage(null);
         try {
@@ -519,6 +608,7 @@ window.__ModuleLoader__.load({
             confirm: true,
           });
           if (!data.ok) throw new Error(data.error || '回滚失败');
+          setRestorePw('');
           setMessage({ kind: 'ok', text: `已从回滚点恢复：${rollbackId}` });
           await loadStatus();
         } catch (err) {
@@ -536,9 +626,15 @@ window.__ModuleLoader__.load({
       }
 
       function switchTab(next) {
-        if (tab === next) return;
+        if (tab === next || loading) return;
+        if (tab === 'webdav' && dirty) {
+          if (!window.confirm(text('放弃尚未保存的 WebDAV 修改？', 'Discard unsaved WebDAV changes?'))) return;
+          applyStatus(status);
+          setDavPw('');
+        }
         resetPreview();
         setLocalFile(null);
+        setSelectedVersion(null);
         setRestorePw('');
         setTab(next);
       }
@@ -584,18 +680,18 @@ window.__ModuleLoader__.load({
               }),
             ),
           ),
-          h('div', { className: 'dsh-vault-row', style: { justifyContent: 'space-between' } },
-            h('span', { className: 'dsh-vault-sub' },
-              backupPw.length > 0
-                ? '密码至少 8 位，请单独保存；遗失后无法恢复备份。'
-                : (local
-                  ? '可留空：使用本机密钥加密，仅这台设备能恢复；设置密码后可跨设备恢复。'
-                  : '可留空：使用本机密钥加密，仅这台设备能恢复；通过 WebDAV 迁移建议设置密码。')),
+          h('div', { className: 'dsh-vault-hint', role: 'status', 'data-invalid': invalidPassword },
+            h('strong', null, backupPw || backupPw2 ? text('密码加密 · 可跨设备恢复', 'Password protected · portable') : text('本机密钥加密 · 仅本机可恢复', 'Device key · local restore only')),
+            shortPassword ? text('密码至少需要 8 个字符。', 'Use at least 8 characters.') :
+              mismatch ? text('请确保两次输入的密码一致。', 'Both passwords must match.') :
+              backupPw ? text('请单独保存密码，遗失后无法解密。', 'Keep the password safe. It cannot be recovered.') :
+                text('如需迁移到另一台设备，请设置至少 8 位的密码。', 'Set a password of at least 8 characters to restore on another device.')),
+          h('div', { className: 'dsh-vault-actions' },
             !local && !status?.webdav?.configured
               ? h('button', { className: 'dsh-vault-btn', disabled: loading, onClick: () => switchTab('webdav') }, '配置 WebDAV')
-              : h('button', { className: 'dsh-vault-btn dsh-vault-btn-primary', disabled: loading, onClick: local ? () => handleExport(false) : handleUpload },
+              : h('button', { className: 'dsh-vault-btn dsh-vault-btn-primary', disabled: loading || invalidPassword, onClick: local ? () => handleExport(false) : handleUpload },
                 local ? (window.showSaveFilePicker ? '导出本地备份…' : '下载本地备份') : '加密并上传'),
-            local && window.showSaveFilePicker && h('button', { className: 'dsh-vault-btn', disabled: loading, onClick: () => handleExport(true) }, '直接下载 ZIP'),
+            local && window.showSaveFilePicker && h('button', { className: 'dsh-vault-btn', disabled: loading || invalidPassword, onClick: () => handleExport(true) }, '直接下载 ZIP'),
           ),
         ),
         h('div', { className: 'dsh-vault-card' },
@@ -669,7 +765,7 @@ window.__ModuleLoader__.load({
               : h('button', { className: 'dsh-vault-btn', disabled: loading, onClick: () => switchTab('webdav') }, '配置 WebDAV'),
           ),
           versions.length === 0
-            ? h('div', { className: 'dsh-vault-sub' }, status?.webdav?.configured ? '点击「刷新版本列表」查看可恢复的备份。' : '请先配置 WebDAV，或选择本地文件。')
+            ? h('div', { className: 'dsh-vault-sub' }, versionsLoaded ? text('远端目录暂无可恢复的备份。', 'No backups in the remote directory.') : status?.webdav?.configured ? '点击「刷新版本列表」查看可恢复的备份。' : '请先配置 WebDAV，或选择本地文件。')
             : h('div', { className: 'dsh-vault-list' },
               versions.map((v) => h('div', { key: v.name, className: 'dsh-vault-item' },
                 h('div', null,
@@ -696,12 +792,12 @@ window.__ModuleLoader__.load({
             h('ul', { className: 'dsh-vault-ul' }, inspection.warnings.map((w, i) => h('li', { key: i }, w))),
           ),
           (inspection.endpointChanges || []).length > 0 && h('label', { className: 'dsh-vault-check' },
-            h('input', { type: 'checkbox', checked: allowEndpoint, onChange: (e) => setAllowEndpoint(e.target.checked) }),
+            h('input', { type: 'checkbox', disabled: loading, checked: allowEndpoint, onChange: (e) => setAllowEndpoint(e.target.checked) }),
             '我已核对并确认上述 API 端点变更安全',
           ),
           h('div', { className: 'dsh-vault-row' },
-            h('button', { className: 'dsh-vault-btn dsh-vault-btn-primary', disabled: loading, onClick: handleConfirmRestore }, '确认恢复（将自动创建回滚点）'),
-            h('button', { className: 'dsh-vault-btn', disabled: loading, onClick: () => setInspection(null) }, '取消'),
+            h('button', { className: 'dsh-vault-btn dsh-vault-btn-primary', disabled: loading || needsEndpointApproval, onClick: handleConfirmRestore }, '确认恢复（将自动创建回滚点）'),
+            h('button', { className: 'dsh-vault-btn', disabled: loading, onClick: resetPreview }, '取消'),
           ),
         ),
         restoreResult && h('div', { className: `dsh-vault-alert ${restoreResult.ok ? 'dsh-vault-alert-ok' : 'dsh-vault-alert-err'}` },
@@ -719,6 +815,7 @@ window.__ModuleLoader__.load({
           className: 'dsh-vault-input',
           type: 'password',
           value: restorePw,
+          disabled: loading, 'aria-label': text('回滚点密码', 'Snapshot password'),
           placeholder: '回滚点密码（无密码回滚可留空）',
           onChange: (e) => setRestorePw(e.target.value),
         }),
@@ -735,7 +832,7 @@ window.__ModuleLoader__.load({
           ),
       );
 
-      const renderWebdavTab = () => h('div', { className: 'dsh-vault-card' },
+      const renderWebdavTab = () => h('fieldset', { className: 'dsh-vault-card dsh-vault-editor', disabled: loading || initializing || !status },
         h('h3', { className: 'dsh-vault-card-title' }, 'WebDAV 服务器配置'),
         h('div', { className: 'dsh-vault-row' },
           h('label', { className: 'dsh-vault-field' },
@@ -769,9 +866,10 @@ window.__ModuleLoader__.load({
         ),
         h('div', { className: 'dsh-vault-sub' },
           '坚果云 WebDAV 默认地址为 https://dav.jianguoyun.com/dav/；账号填登录邮箱，密码填坚果云「安全设置」中生成的应用密码（不是登录密码）。'),
-        h('div', { className: 'dsh-vault-row' },
+        dirty && h('div', { className: 'dsh-vault-hint', role: 'status' }, text('更改尚未保存。请先保存，再测试读写。', 'Save changes before testing the connection.')),
+        h('div', { className: 'dsh-vault-actions' },
           h('button', { className: 'dsh-vault-btn dsh-vault-btn-primary', disabled: loading, onClick: handleSaveDav }, '保存配置'),
-          h('button', { className: 'dsh-vault-btn', disabled: loading, onClick: handleTestDav }, '测试读写'),
+          h('button', { className: 'dsh-vault-btn', disabled: loading || dirty || !saved?.configured, onClick: handleTestDav }, '测试读写'),
         ),
       );
 
@@ -787,10 +885,15 @@ window.__ModuleLoader__.load({
           [['backup', '创建备份'], ['restore', '恢复'], ['rollbacks', `回滚点 (${status?.rollbackCount || 0})`], ['webdav', 'WebDAV 设置']].map(([id, label]) =>
             h('button', { key: id, className: `dsh-vault-tab ${tab === id ? 'active' : ''}`, 'aria-pressed': tab === id, disabled: loading, onClick: () => switchTab(id) }, label)),
         ),
-        loading && h('div', { className: 'dsh-vault-progress' }, h('div', { className: 'dsh-vault-progress-bar' })),
-        message && h('div', { role: 'status',
+        (loading || initializing) && h('div', { className: 'dsh-vault-progress', role: 'progressbar', 'aria-label': text('处理中', 'Working') }, h('div', { className: 'dsh-vault-progress-bar' })),
+        message && h('div', { role: message.kind === 'err' ? 'alert' : 'status',
           className: `dsh-vault-alert ${message.kind === 'ok' ? 'dsh-vault-alert-ok' : message.kind === 'warn' ? 'dsh-vault-alert-warn' : 'dsh-vault-alert-err'}`,
         }, message.text),
+        !initializing && !status && h('button', { className: 'dsh-vault-btn', disabled: loading, onClick: () => {
+          setInitializing(true);
+          setMessage(null);
+          loadStatus().finally(() => setInitializing(false));
+        } }, text('重新读取状态', 'Retry loading status')),
         tab === 'backup' && renderBackupTab(),
         tab === 'restore' && renderRestoreTab(),
         tab === 'rollbacks' && renderRollbacksTab(),
@@ -812,7 +915,24 @@ window.__ModuleLoader__.load({
         h('input', { className: 'dsh-vault-input', value, onChange: e => onChange(e.target.value),
           type: opts.type || 'text', placeholder: opts.placeholder || '', step: opts.step, min: opts.min }));
 
-    function ConsoleSection() {
+    const consolePaths = {
+      overview: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+      logs: 'M4 5h1m4 0h11M4 12h1m4 0h11M4 19h1m4 0h11',
+      pricing: 'M3 3h9l10 10-9 9L3 12zM8 8h.5',
+      devices: 'M13 17H3V4h16v4M6 21h6m-3 0v-4M15 11h7v10h-7z',
+      backup: 'M4 9a8.5 8.5 0 1 1 0 7M4 4v5h5M12 8v5l3 2',
+      tokens: 'M12 3l10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',
+      requests: 'M2 13h5l3-10 4 18 3-8h5',
+      cost: 'M3 6h18v14H3zM3 6l14-4v4M21 11h-6v5h6',
+    };
+    function consoleIcon(id, className) {
+      return h('svg', { className, 'aria-hidden':true, viewBox:'0 0 24 24', fill:'none', stroke:'currentColor', strokeWidth:1.8, strokeLinejoin:'round', strokeLinecap:'round' }, h('path',{ d:consolePaths[id] }));
+    }
+
+    function ConsoleSection({ locale }) {
+      const [vaultDirty, setVaultDirty] = useState(false);
+      const [vaultBusy, setVaultBusy] = useState(false);
+      const text = (zh, en) => locale?.getLocale().active.startsWith('en') ? en : zh;
       const [tab, setTab] = useState('overview');
       const [period, setPeriod] = useState('7d');
       const [filter, setFilter] = useState('local');
@@ -941,13 +1061,13 @@ window.__ModuleLoader__.load({
       function renderTotals() {
         const amount = costs.map(c => h('strong', {key:c.currency},
           h('small', null, c.currency + ' '), Number(c.total).toFixed(4)));
-        const stat = (title, value, hint) => h('div', {className:'dv-total'},
-          note(title), value, h('div', {className:'dv-note'}, hint));
+        const stat = (id, title, value, hint) => h('div', {className:'dv-total'},
+          h('span',{className:'dv-note'},consoleIcon(id,'dv-metric-icon'),title), value, h('div', {className:'dv-note'}, hint));
         return h('div', {className:'dv-totals'},
-          stat('总 Token', h('strong', {title:exact(total)}, fmtCount(total)),
+          stat('tokens','总 Token', h('strong', {title:exact(total)}, fmtCount(total)),
             summary.unknownUsageRequests ? exact(summary.unknownUsageRequests) + ' 次用量不完整' : '缓存读取占输入 ' + cacheShare),
-          stat('请求次数', h('strong', {title:exact(summary.requests)}, fmtCount(summary.requests)), '成功率（不含中断）' + success),
-          stat('估算费用', costs.length ? amount : h('strong', null, '—'),
+          stat('requests','请求次数', h('strong', {title:exact(summary.requests)}, fmtCount(summary.requests)), '成功率（不含中断）' + success),
+          stat('cost','估算费用', costs.length ? amount : h('strong', null, '—'),
             summary.unpricedRequests ? exact(summary.unpricedRequests) + ' 次未定价' : '已定价请求合计'));
       }
 
@@ -986,7 +1106,7 @@ window.__ModuleLoader__.load({
             h('div', {className:'dsh-vault-row'}, series.map(([field,name,color]) => h('span',{key:field},
               h('i',{className:'dv-key',style:{background:color}}), name))), '峰值 ' + format(max)),
           h('div',{className:'dv-plot'},points.map(column)),
-          h('div',{className:'dv-between dv-note'},first.day, last.day),
+          h('div',{className:'dv-between dv-note'},h('span',null,first.day),h('span',null,last.day)),
           h('details',{className:'dv-plot-details',style:{marginTop:8}},h('summary',{className:'dv-note'},
             '按' + granularity + '明细 · UTC · 仅列出有记录的时段'),
             h('div',{style:{maxHeight:190,overflow:'auto'}},points.map(p=>h('div',{key:p.day,style:{padding:'5px 0'}},p.title)))));
@@ -1367,13 +1487,14 @@ window.__ModuleLoader__.load({
       }
 
       return h('div',{className:'dsh-vault'},
-        h('h2',{className:'dsh-vault-title'},'DSH Console'),
+        h('h2',{className:'dsh-vault-title'},h('svg', { className: 'dv-logo', viewBox: '0 0 24 24', width: 20, height: 20, fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }, h('path', { d: 'M4 19V9m5 10V4m6 15v-7m5 7V7' })),'DSH Console'),
         h('div',{className:'dsh-vault-nav',role:'group','aria-label':'DSH Console'},
           [['overview','概览'],['logs','请求'],['pricing','定价'],['devices','设备'],['backup','备份']].map(([key,label])=>
-            h('button',{key,'aria-pressed':tab===key,disabled:saving,onClick:()=>{
+            h('button',{key,'aria-pressed':tab===key,disabled:saving || vaultBusy,onClick:()=>{
               if (key === tab) return;
+              if (tab === 'backup' && vaultDirty && !window.confirm(text('放弃尚未保存的 WebDAV 修改？', 'Discard unsaved WebDAV changes?'))) return;
               setError(''); setMessage(''); setTab(key);
-            }},label))),
+            }},consoleIcon(key,'dv-nav-icon'),label))),
         showFilters && h('div',{className:'dv-filters'},
           h('select',{className:'dsh-vault-input','aria-label':'设备',value:filter,onChange:e=>changeScope(()=>setFilter(e.target.value))},
             h('option',{value:'local'},'本设备'),
@@ -1392,7 +1513,7 @@ window.__ModuleLoader__.load({
         !emptySelection && tab==='logs' && renderLogs(),
         tab==='pricing' && renderPricing(),
         tab==='devices' && renderDevices(),
-        tab==='backup' && h(VaultSection),
+        tab==='backup' && h(VaultSection, { text, loading: vaultBusy, setLoading: setVaultBusy, onDirtyChange: setVaultDirty }),
       );
     }
 
@@ -1403,7 +1524,7 @@ window.__ModuleLoader__.load({
         id: 'vault',
         order: 90,
         label: () => 'DSH Console',
-      }, ConsoleSection)), 'dsh-console: settings section');
+      }, () => h(ConsoleSection, { locale: ctx.get('locale') }))), 'dsh-console: settings section');
     }
 
     exports.apply = apply;
